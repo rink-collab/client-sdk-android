@@ -57,8 +57,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connectToRoom() {
-        val url = "wss://your_host"
-        val token = "your_token"
+        val url = "wss://myvideocall-emqptbcd.livekit.cloud"
+        val token = "myvideocall-x2kfsh"
 
         lifecycleScope.launch {
             // Setup event handling.
