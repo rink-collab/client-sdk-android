@@ -1,17 +1,7 @@
 /*
  * Copyright 2024 LiveKit, Inc.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the Apache License, Version 2.0
  */
 
 package io.livekit.android.sample.basic
@@ -35,6 +25,8 @@ import io.livekit.android.room.Room
 import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.VideoTrack
+import io.livekit.android.token.TokenSource
+import io.livekit.android.token.TokenRequestOptions
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -46,10 +38,8 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_main)
 
-        // Create Room object.
         room = LiveKit.create(applicationContext)
 
-        // Setup the video renderer
         room.initVideoRenderer(findViewById<SurfaceViewRenderer>(R.id.renderer))
         room.initVideoRenderer(findViewById<TextureViewRenderer>(R.id.local_camera))
 
@@ -57,55 +47,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connectToRoom() {
-        val url = "wss://myvideocall-emqptbcd.livekit.cloud"
-        val token = "myvideocall-x2kfsh"
-
         lifecycleScope.launch {
-            // Setup event handling.
-            launch {
-                room.events.collect { event ->
-                    when (event) {
-                        is RoomEvent.TrackSubscribed -> onTrackSubscribed(event)
-                        else -> {}
+
+            try {
+                val tokenSource =
+                    TokenSource.fromDevelopmentTokenServer("myvideocall-x2kfsh")
+
+                val credentials = tokenSource.fetch(
+                    TokenRequestOptions(
+                        roomName = "my-video-room",
+                        participantName = "Android User"
+                    )
+                ).getOrThrow()
+
+                launch {
+                    room.events.collect { event ->
+                        when (event) {
+                            is RoomEvent.TrackSubscribed -> onTrackSubscribed(event)
+                            else -> {}
+                        }
                     }
                 }
-            }
 
-            // Connect to server.
-            try {
                 room.connect(
-                    url,
-                    token,
+                    credentials.serverUrl,
+                    credentials.participantToken
                 )
+
+                val localParticipant = room.localParticipant
+
+                localParticipant.setMicrophoneEnabled(true)
+                localParticipant.setCameraEnabled(true)
+
+                val localTrack =
+                    localParticipant.getTrackPublication(Track.Source.CAMERA)
+                        ?.track as? LocalVideoTrack
+
+                if (localTrack != null) {
+                    attachLocalVideo(localTrack)
+                }
+
+                val remoteVideoTrack =
+                    room.remoteParticipants.values.firstOrNull()
+                        ?.getTrackPublication(Track.Source.CAMERA)
+                        ?.track as? VideoTrack
+
+                if (remoteVideoTrack != null) {
+                    attachVideo(remoteVideoTrack)
+                }
+
             } catch (e: Exception) {
-                Log.e("MainActivity", "Error while connecting to server:", e)
-                return@launch
-            }
+                Log.e("MainActivity", "LiveKit connection failed", e)
 
-            // Turn on audio/video recording.
-            val localParticipant = room.localParticipant
-            localParticipant.setMicrophoneEnabled(true)
-            localParticipant.setCameraEnabled(true)
-
-            // Attach local video camera
-            val localTrack = localParticipant.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack
-            if (localTrack != null) {
-                attachLocalVideo(localTrack)
-            }
-
-            // Attach video of remote participant if already available.
-            val remoteVideoTrack = room.remoteParticipants.values.firstOrNull()
-                ?.getTrackPublication(Track.Source.CAMERA)
-                ?.track as? VideoTrack
-
-            if (remoteVideoTrack != null) {
-                attachVideo(remoteVideoTrack)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Connection failed: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
 
     private fun onTrackSubscribed(event: RoomEvent.TrackSubscribed) {
         val track = event.track
+
         if (track is VideoTrack) {
             attachVideo(track)
         }
@@ -122,12 +127,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestNeededPermissions(onHasPermissions: () -> Unit) {
         val requestPermissionLauncher =
-            registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            registerForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions()
+            ) { grants ->
+
                 var hasDenied = false
-                // Check if any permissions weren't granted.
+
                 for (grant in grants.entries) {
                     if (!grant.value) {
-                        Toast.makeText(this, "Missing permission: ${grant.key}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            this,
+                            "Missing permission: ${grant.key}",
+                            Toast.LENGTH_SHORT
+                        ).show()
 
                         hasDenied = true
                     }
@@ -138,10 +150,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-        // Assemble the needed permissions to request
-        val neededPermissions = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
-            .filter { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_DENIED }
-            .toTypedArray()
+        val neededPermissions = listOf(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.CAMERA
+        ).filter {
+            ContextCompat.checkSelfPermission(this, it) ==
+                PackageManager.PERMISSION_DENIED
+        }.toTypedArray()
 
         if (neededPermissions.isNotEmpty()) {
             requestPermissionLauncher.launch(neededPermissions)
