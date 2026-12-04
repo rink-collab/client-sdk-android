@@ -6,13 +6,11 @@
     android:background="#000000"
     tools:context=".MainActivity">
 
-    <!-- Remote participant video -->
     <io.livekit.android.renderer.SurfaceViewRenderer
         android:id="@+id/renderer"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Your local camera preview -->
     <io.livekit.android.renderer.TextureViewRenderer
         android:id="@+id/local_camera"
         android:layout_width="120dp"
@@ -20,7 +18,6 @@
         android:layout_gravity="top|end"
         android:layout_margin="16dp" />
 
-    <!-- Connection status -->
     <TextView
         android:id="@+id/statusText"
         android:layout_width="wrap_content"
@@ -39,16 +36,15 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center" />
 
-    <!-- Call controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_margin="20dp"
+        android:layout_margin="12dp"
         android:gravity="center"
         android:orientation="horizontal"
-        android:padding="12dp"
-        android:background="#DD202124">
+        android:background="#DD202124"
+        android:padding="6dp">
 
         <Button
             android:id="@+id/muteButton"
@@ -62,18 +58,26 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:text="Camera Off" />
+            android:layout_marginStart="4dp"
+            android:text="Camera" />
+
+        <Button
+            android:id="@+id/switchCameraButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:text="Flip" />
 
         <Button
             android:id="@+id/endCallButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:text="End Call"
+            android:layout_marginStart="4dp"
+            android:text="End"
             android:backgroundTint="#D32F2F" />
 
     </LinearLayout>
 
-</FrameLayout>￼Enter
+</FrameLayout>
